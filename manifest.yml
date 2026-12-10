@@ -1,0 +1,20 @@
+modules:
+  jira:projectPage:
+    - key: speccheck-hello-world-project-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: speccheck
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/0f0b0838-8ced-43cb-a4ec-1c8d2f212c3a
