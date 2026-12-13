@@ -1,5 +1,6 @@
 /**
- * Temporary spec limits until the settings page exists (Day 6).
+ * Example spec limits. A Jira space uses these until someone saves its own
+ * limits on the "Spec limits" tab (see specStore.js).
  * Same values as samples/specs.json.
  */
 export const DEFAULT_SPECS = {

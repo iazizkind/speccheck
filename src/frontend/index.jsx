@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
+  Box,
   Button,
   DynamicTable,
   Heading,
@@ -7,13 +8,23 @@ import ForgeReconciler, {
   Link,
   Lozenge,
   SectionMessage,
+  Spinner,
   Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
   TextArea,
+  Textfield,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
-// One-click demo data (3 failures with the default specs)
+// =====================================================================
+// Shared helpers
+// =====================================================================
+
+// One-click demo data (3 failures with the example specs)
 const SAMPLE_CSV = `board_id,test_name,value,unit,timestamp
 PCB-001,VCC_3V3,3.31,V,2026-12-12T10:00:00Z
 PCB-001,IDLE_CURRENT,85,mA,2026-12-12T10:00:05Z
@@ -53,7 +64,11 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // Link to a Jira issue (relative link = stays on this Jira site)
 const IssueLink = ({ issueKey }) => <Link href={`/browse/${issueKey}`}>{issueKey}</Link>;
 
-const TABLE_HEAD = {
+// =====================================================================
+// Tab 1: Check log
+// =====================================================================
+
+const RESULTS_HEAD = {
   cells: [
     { key: 'board', content: 'Board', isSortable: true },
     { key: 'test', content: 'Test', isSortable: true },
@@ -194,12 +209,12 @@ const Results = ({ data, ticketResult, creating, onCreateTickets }) => {
 
       {ticketResult && <TicketSummary result={ticketResult} />}
 
-      <DynamicTable head={TABLE_HEAD} rows={rows} rowsPerPage={20} />
+      <DynamicTable head={RESULTS_HEAD} rows={rows} rowsPerPage={20} />
     </Stack>
   );
 };
 
-const App = () => {
+const CheckLogTab = () => {
   const [csv, setCsv] = useState('');
   const [checkedCsv, setCheckedCsv] = useState(''); // the exact text the results came from
   const [loading, setLoading] = useState(false);
@@ -243,8 +258,10 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Heading size="medium">SpecCheck: test log checker</Heading>
-      <Text>Paste a CSV test log (board_id, test_name, value, unit). Each measurement is checked against its spec limits.</Text>
+      <Text>
+        Paste a CSV test log (board_id, test_name, value, unit). Each measurement is checked against the limits on the
+        Spec limits tab.
+      </Text>
 
       <TextArea
         value={csv}
@@ -277,6 +294,243 @@ const App = () => {
     </Stack>
   );
 };
+
+// =====================================================================
+// Tab 2: Spec limits
+// =====================================================================
+
+const SPECS_HEAD = {
+  cells: [
+    { key: 'testName', content: 'Test name' },
+    { key: 'low', content: 'Low limit' },
+    { key: 'high', content: 'High limit' },
+    { key: 'unit', content: 'Unit' },
+    { key: 'remove', content: '' },
+  ],
+};
+
+// Every editor row gets its own id, so React (and the table) can tell rows apart
+// even while the user is typing a new test name or removing rows.
+let nextRowId = 1;
+const withIds = (rows) => rows.map((r) => ({ ...r, id: nextRowId++ }));
+const emptyRow = () => ({ id: nextRowId++, testName: '', low: '', high: '', unit: '' });
+
+const SpecLimitsTab = () => {
+  const [rows, setRows] = useState(null); // null = still loading
+  const [isDefault, setIsDefault] = useState(false); // true = showing example limits, nothing saved yet
+  const [dirty, setDirty] = useState(false); // true = there are unsaved changes
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(null);
+  // The coloured box under the buttons: { appearance, title, lines: [] } or null
+  const [message, setMessage] = useState(null);
+
+  // Ask the backend for this space's saved limits
+  const load = async () => {
+    setLoadError(null);
+    setMessage(null);
+    try {
+      const res = await invoke('getSpecs');
+      if (!res.ok) {
+        setLoadError(res.error);
+        return;
+      }
+      setRows(withIds(res.rows));
+      setIsDefault(res.isDefault);
+      setDirty(false);
+    } catch (err) {
+      setLoadError('Could not reach the backend. Please try again.');
+    }
+  };
+
+  // Load once, when the tab is first opened
+  useEffect(() => {
+    load();
+  }, []);
+
+  // Change one text box in one row
+  const updateRow = (id, field, value) => {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+    setDirty(true);
+    if (message?.appearance === 'success') setMessage(null);
+  };
+
+  const addRow = () => {
+    setRows((prev) => [...prev, emptyRow()]);
+    setDirty(true);
+  };
+
+  const removeRow = (id) => {
+    setRows((prev) => prev.filter((r) => r.id !== id));
+    setDirty(true);
+  };
+
+  // Send all rows to the backend. It checks them and saves only if all are valid.
+  const save = async () => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      // The backend doesn't need our row ids
+      const res = await invoke('saveSpecs', { rows: rows.map(({ id, ...rest }) => rest) });
+      if (res.ok) {
+        setRows(withIds(res.rows));
+        setIsDefault(false);
+        setDirty(false);
+        setMessage({
+          appearance: 'success',
+          title: `Saved limits for ${plural(res.rows.length, 'test')}`,
+          lines: ['Check your log again to use the new limits.'],
+        });
+      } else if (res.errors) {
+        setMessage({
+          appearance: 'error',
+          title: 'Nothing was saved. Please fix these rows:',
+          lines: res.errors.map((e) => (e.row > 0 ? `Row ${e.row}: ${e.message}` : e.message)),
+        });
+      } else {
+        setMessage({ appearance: 'error', title: 'Nothing was saved', lines: [res.error] });
+      }
+    } catch (err) {
+      setMessage({ appearance: 'error', title: 'Nothing was saved', lines: ['Could not reach the backend.'] });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loadError) {
+    return (
+      <SectionMessage appearance="error" title="Couldn't load spec limits">
+        <Text>{loadError}</Text>
+        <Button onClick={load}>Try again</Button>
+      </SectionMessage>
+    );
+  }
+
+  if (rows === null) {
+    return <Spinner label="Loading spec limits" />;
+  }
+
+  // One table row per test; every cell is a text box
+  const tableRows = rows.map((r) => ({
+    key: `spec-${r.id}`,
+    cells: [
+      {
+        key: 'testName',
+        content: (
+          <Textfield
+            value={r.testName}
+            placeholder="e.g. VCC_3V3"
+            onChange={(e) => updateRow(r.id, 'testName', e.target.value)}
+          />
+        ),
+      },
+      {
+        key: 'low',
+        content: (
+          <Textfield
+            value={r.low}
+            placeholder="no limit"
+            onChange={(e) => updateRow(r.id, 'low', e.target.value)}
+          />
+        ),
+      },
+      {
+        key: 'high',
+        content: (
+          <Textfield
+            value={r.high}
+            placeholder="no limit"
+            onChange={(e) => updateRow(r.id, 'high', e.target.value)}
+          />
+        ),
+      },
+      {
+        key: 'unit',
+        content: (
+          <Textfield
+            value={r.unit}
+            placeholder="e.g. V"
+            onChange={(e) => updateRow(r.id, 'unit', e.target.value)}
+          />
+        ),
+      },
+      {
+        key: 'remove',
+        content: (
+          <Button appearance="subtle" onClick={() => removeRow(r.id)}>
+            Remove
+          </Button>
+        ),
+      },
+    ],
+  }));
+
+  return (
+    <Stack space="space.200">
+      <Text>
+        A measurement passes if it is between the low and high limit (inclusive). Leave a limit blank for "no limit".
+        Limits written in the CSV itself (low_limit / high_limit columns) take priority over these.
+      </Text>
+
+      {isDefault && (
+        <SectionMessage appearance="information" title="These are example limits">
+          <Text>Change them to match your product, then click Save. Each Jira space keeps its own limits.</Text>
+        </SectionMessage>
+      )}
+
+      <DynamicTable
+        head={SPECS_HEAD}
+        rows={tableRows}
+        emptyView={<Text>No tests yet. Click "Add test" to add one.</Text>}
+      />
+
+      <Inline space="space.100">
+        <Button onClick={addRow}>Add test</Button>
+        <Button appearance="primary" onClick={save} isDisabled={saving || !dirty}>
+          {saving ? 'Saving…' : 'Save limits'}
+        </Button>
+        <Button appearance="subtle" onClick={load} isDisabled={saving || !dirty}>
+          Discard changes
+        </Button>
+      </Inline>
+
+      {message && (
+        <SectionMessage appearance={message.appearance} title={message.title}>
+          {message.lines.map((line, i) => (
+            <Text key={`${i}-${line}`}>{line}</Text>
+          ))}
+        </SectionMessage>
+      )}
+    </Stack>
+  );
+};
+
+// =====================================================================
+// The page: a heading and two tabs
+// =====================================================================
+
+const App = () => (
+  <Stack space="space.200">
+    <Heading size="medium">SpecCheck: test log checker</Heading>
+    {/* A tab is only drawn the first time you open it, then it stays in memory,
+        so switching tabs doesn't lose your pasted log or unsaved limits. */}
+    <Tabs id="speccheck-tabs">
+      <TabList>
+        <Tab>Check log</Tab>
+        <Tab>Spec limits</Tab>
+      </TabList>
+      <TabPanel>
+        <Box paddingBlock="space.200">
+          <CheckLogTab />
+        </Box>
+      </TabPanel>
+      <TabPanel>
+        <Box paddingBlock="space.200">
+          <SpecLimitsTab />
+        </Box>
+      </TabPanel>
+    </Tabs>
+  </Stack>
+);
 
 ForgeReconciler.render(
   <React.StrictMode>
