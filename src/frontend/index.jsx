@@ -505,32 +505,169 @@ const SpecLimitsTab = () => {
 };
 
 // =====================================================================
-// The page: a heading and two tabs
+// Tab 3: Insights (adds up every log ever checked in this space)
 // =====================================================================
 
-const App = () => (
-  <Stack space="space.200">
-    <Heading size="medium">SpecCheck: test log checker</Heading>
-    {/* A tab is only drawn the first time you open it, then it stays in memory,
-        so switching tabs doesn't lose your pasted log or unsaved limits. */}
-    <Tabs id="speccheck-tabs">
-      <TabList>
-        <Tab>Check log</Tab>
-        <Tab>Spec limits</Tab>
-      </TabList>
-      <TabPanel>
-        <Box paddingBlock="space.200">
-          <CheckLogTab />
-        </Box>
-      </TabPanel>
-      <TabPanel>
-        <Box paddingBlock="space.200">
-          <SpecLimitsTab />
-        </Box>
-      </TabPanel>
-    </Tabs>
-  </Stack>
-);
+const TESTS_HEAD = {
+  cells: [
+    { key: 'test', content: 'Test' },
+    { key: 'failed', content: 'Failed' },
+    { key: 'checked', content: 'Checked' },
+    { key: 'rate', content: 'Fail rate' },
+    { key: 'logs', content: 'Logs with failures' },
+  ],
+};
+
+const BOARDS_HEAD = {
+  cells: [
+    { key: 'board', content: 'Board' },
+    { key: 'failures', content: 'Failures' },
+  ],
+};
+
+// "13 Dec 2026, 21:05" in the user's own time zone
+const formatDate = (iso) =>
+  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// isActive = this tab is the one on screen. We reload every time it's opened,
+// so checks you just ran on the Check log tab show up straight away.
+const InsightsTab = ({ isActive }) => {
+  const [insights, setInsights] = useState(null);
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await invoke('getInsights');
+      if (res.ok) setInsights(res.insights);
+      else setError(res.error);
+    } catch (err) {
+      setError('Could not reach the backend. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isActive) load();
+  }, [isActive]);
+
+  if (error) {
+    return (
+      <SectionMessage appearance="error" title="Couldn't load insights">
+        <Text>{error}</Text>
+        <Button onClick={load}>Try again</Button>
+      </SectionMessage>
+    );
+  }
+
+  if (insights === null) {
+    return <Spinner label="Loading insights" />;
+  }
+
+  if (insights.logsChecked === 0) {
+    return (
+      <SectionMessage appearance="information" title="No checks yet">
+        <Text>Check a log on the Check log tab, then come back here to see which tests fail most.</Text>
+      </SectionMessage>
+    );
+  }
+
+  const testRows = insights.tests.map((t) => ({
+    key: `test-${t.testName}`,
+    cells: [
+      { key: 'test', content: t.testName },
+      { key: 'failed', content: t.failed > 0 ? <Lozenge appearance="removed">{t.failed}</Lozenge> : '0' },
+      { key: 'checked', content: `${t.checked}` },
+      { key: 'rate', content: `${t.failRatePercent}%` },
+      { key: 'logs', content: `${t.logsWithFailures} of ${insights.logsChecked}` },
+    ],
+  }));
+
+  const boardRows = insights.boards.map((b) => ({
+    key: `board-${b.boardId}`,
+    cells: [
+      { key: 'board', content: b.boardId },
+      { key: 'failures', content: `${b.failures}` },
+    ],
+  }));
+
+  return (
+    <Stack space="space.300">
+      <SectionMessage
+        appearance={insights.measurementsFailed > 0 ? 'warning' : 'success'}
+        title={`${insights.failRatePercent}% of measurements failed`}
+      >
+        <Text>
+          {plural(insights.logsChecked, 'log')} checked since {formatDate(insights.firstCheck)} ·{' '}
+          {insights.measurementsChecked} measurements · {insights.measurementsFailed} failed
+        </Text>
+        <Text>Checking the same log again replaces its earlier result, so nothing is counted twice.</Text>
+      </SectionMessage>
+
+      <Stack space="space.100">
+        <Heading size="small">Tests that fail most</Heading>
+        <DynamicTable head={TESTS_HEAD} rows={testRows} rowsPerPage={10} />
+      </Stack>
+
+      <Stack space="space.100">
+        <Heading size="small">Boards with the most failures</Heading>
+        <DynamicTable
+          head={BOARDS_HEAD}
+          rows={boardRows}
+          emptyView={<Text>No board has failed a test yet.</Text>}
+        />
+      </Stack>
+
+      <Inline>
+        <Button onClick={load} isDisabled={loading}>
+          {loading ? 'Refreshing…' : 'Refresh'}
+        </Button>
+      </Inline>
+    </Stack>
+  );
+};
+
+// =====================================================================
+// The page: a heading and three tabs
+// =====================================================================
+
+const App = () => {
+  // Which tab is on screen (0 = Check log, 1 = Spec limits, 2 = Insights)
+  const [tab, setTab] = useState(0);
+
+  return (
+    <Stack space="space.200">
+      <Heading size="medium">SpecCheck: test log checker</Heading>
+      {/* A tab is only drawn the first time you open it, then it stays in memory,
+          so switching tabs doesn't lose your pasted log or unsaved limits. */}
+      <Tabs id="speccheck-tabs" onChange={(index) => setTab(index)}>
+        <TabList>
+          <Tab>Check log</Tab>
+          <Tab>Spec limits</Tab>
+          <Tab>Insights</Tab>
+        </TabList>
+        <TabPanel>
+          <Box paddingBlock="space.200">
+            <CheckLogTab />
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.200">
+            <SpecLimitsTab />
+          </Box>
+        </TabPanel>
+        <TabPanel>
+          <Box paddingBlock="space.200">
+            <InsightsTab isActive={tab === 2} />
+          </Box>
+        </TabPanel>
+      </Tabs>
+    </Stack>
+  );
+};
 
 ForgeReconciler.render(
   <React.StrictMode>

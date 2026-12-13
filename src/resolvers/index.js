@@ -4,6 +4,8 @@ import { checkMeasurements } from '../lib/specChecker.js';
 import { createTicketsForFailures } from '../lib/jiraTickets.js';
 import { loadSpecs, saveSpecs } from '../lib/specStore.js';
 import { rowsToSpecs, specsToRows } from '../lib/specValidation.js';
+import { buildRunRecord, summarizeHistory } from '../lib/history.js';
+import { loadRuns, saveRun } from '../lib/historyStore.js';
 
 const resolver = new Resolver();
 
@@ -30,18 +32,32 @@ function runCheck(csvText, specs) {
 
 // ---------- Check log tab ----------
 
-// Frontend sends CSV text → we load this space's limits and send back PASS/FAIL results
+// Frontend sends CSV text → we load this space's limits, check the log,
+// remember a summary of it (for Insights / Rovo), and send back PASS/FAIL results
 resolver.define('checkLog', async (req) => {
   const project = projectFrom(req);
   if (!project?.id) return NO_PROJECT;
 
+  let check;
   try {
     const { specs } = await loadSpecs(project.id);
-    return runCheck(req.payload?.csvText, specs);
+    check = runCheck(req.payload?.csvText, specs);
   } catch (err) {
     console.error('checkLog failed:', err);
     return { ok: false, error: 'Something went wrong while checking the log.' };
   }
+
+  // Saving history is a bonus: if it fails, still show the results
+  if (check.ok && check.summary.total > 0) {
+    try {
+      const record = buildRunRecord(check.results, check.summary, new Date().toISOString());
+      await saveRun(project.id, req.payload.csvText, record);
+    } catch (err) {
+      console.error('Could not save check history:', err);
+    }
+  }
+
+  return check;
 });
 
 // Frontend sends the SAME CSV text → we re-check it and create tickets for the FAILs
@@ -94,6 +110,22 @@ resolver.define('saveSpecs', async (req) => {
   } catch (err) {
     console.error('saveSpecs failed:', err);
     return { ok: false, error: 'Could not save the spec limits. Please try again.' };
+  }
+});
+
+// ---------- Insights tab ----------
+
+// Add up every saved check for this space: which tests and boards fail most
+resolver.define('getInsights', async (req) => {
+  const project = projectFrom(req);
+  if (!project?.id) return NO_PROJECT;
+
+  try {
+    const runs = await loadRuns(project.id);
+    return { ok: true, insights: summarizeHistory(runs) };
+  } catch (err) {
+    console.error('getInsights failed:', err);
+    return { ok: false, error: 'Could not load the check history.' };
   }
 });
 
