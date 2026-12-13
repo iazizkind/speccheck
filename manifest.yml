@@ -1,4 +1,5 @@
 modules:
+  # The SpecCheck tab inside each Jira space
   jira:projectPage:
     - key: speccheck-hello-world-project-page
       resource: main
@@ -6,17 +7,61 @@ modules:
         function: resolver
       render: native
       title: SpecCheck
+
+  # The Rovo agent: an AI assistant in Rovo Chat that answers questions about test failures
+  rovo:agent:
+    - key: speccheck-agent
+      name: SpecCheck Analyst
+      description: Answers questions about hardware test failures checked with SpecCheck, such as which tests and boards fail most.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Which tests fail most?
+        - Which boards had the most failures in the last 7 days?
+        - Summarize our recent test results
+      actions:
+        - get-failure-stats
+
+  # A function the agent can call to get real numbers (instead of guessing).
+  # Forge limit: the description must be 255 characters or fewer.
+  action:
+    - key: get-failure-stats
+      name: Get test failure statistics
+      function: agent-actions
+      actionVerb: GET
+      description: >
+        Gets SpecCheck test statistics for a Jira space: logs checked, fail rate,
+        failures per test and per board, recent checks, and spec limits of failing tests.
+        Use for any question about test results, failures, boards or spec limits.
+      inputs:
+        projectKey:
+          title: Jira space key
+          type: string
+          required: false
+          description: The key of the Jira space, for example KAN. Leave empty if the user is already inside a Jira space.
+        days:
+          title: Number of days
+          type: integer
+          required: false
+          description: Only count checks from the last N days, for example 7 for "this week". Leave empty for all time.
+
   function:
     - key: resolver
       handler: index.handler
+    - key: agent-actions
+      handler: index.getFailureStats
+
 resources:
   - key: main
     path: src/frontend/index.jsx
+  - key: agent-prompt
+    path: src/agent/prompt
+
 permissions:
   scopes:
     - read:jira-work
     - write:jira-work
     - storage:app
+
 app:
   runtime:
     name: nodejs24.x
