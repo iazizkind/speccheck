@@ -4,6 +4,7 @@ import ForgeReconciler, {
   DynamicTable,
   Heading,
   Inline,
+  Link,
   Lozenge,
   SectionMessage,
   Stack,
@@ -49,6 +50,9 @@ const formatLimits = (low, high) => {
 // "1 board", "3 boards"
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+// Link to a Jira issue (relative link = stays on this Jira site)
+const IssueLink = ({ issueKey }) => <Link href={`/browse/${issueKey}`}>{issueKey}</Link>;
+
 const TABLE_HEAD = {
   cells: [
     { key: 'board', content: 'Board', isSortable: true },
@@ -57,10 +61,70 @@ const TABLE_HEAD = {
     { key: 'limits', content: 'Limits' },
     { key: 'status', content: 'Status', isSortable: true },
     { key: 'reason', content: 'Details' },
+    { key: 'ticket', content: 'Ticket' },
   ],
 };
 
-const Results = ({ data }) => {
+// Box that reports what happened when creating tickets
+const TicketSummary = ({ result }) => {
+  if (!result.ok) {
+    return (
+      <SectionMessage appearance="error" title="Couldn't create tickets">
+        <Text>{result.error}</Text>
+      </SectionMessage>
+    );
+  }
+
+  const count = (action) => result.outcomes.filter((o) => o.action === action).length;
+  const created = count('created');
+  const existing = count('existing');
+  const failed = count('error');
+
+  let title = `${plural(created, 'ticket')} created`;
+  if (existing > 0) title += `, ${existing} already open`;
+  if (failed > 0) title += `, ${failed} failed`;
+
+  return (
+    <SectionMessage appearance={failed > 0 ? 'warning' : 'success'} title={title}>
+      {result.outcomes.map((o) => {
+        const what = `${o.boardId} / ${o.testName}`;
+        if (o.action === 'created') {
+          return (
+            <Text key={o.line}>
+              <IssueLink issueKey={o.issueKey} /> created for {what}
+            </Text>
+          );
+        }
+        if (o.action === 'existing') {
+          return (
+            <Text key={o.line}>
+              <IssueLink issueKey={o.issueKey} /> is already open for {what}, so no new ticket
+            </Text>
+          );
+        }
+        if (o.action === 'duplicate-in-log') {
+          return (
+            <Text key={o.line}>
+              {what} failed again (line {o.line}): same ticket <IssueLink issueKey={o.issueKey} />
+            </Text>
+          );
+        }
+        return (
+          <Text key={o.line}>
+            Could not create a ticket for {what}: {o.error}
+          </Text>
+        );
+      })}
+      {result.skippedOverLimit > 0 && (
+        <Text>
+          {plural(result.skippedOverLimit, 'more failure')} not processed yet. Click the button again to continue.
+        </Text>
+      )}
+    </SectionMessage>
+  );
+};
+
+const Results = ({ data, ticketResult, creating, onCreateTickets }) => {
   const { results, summary, parseErrors } = data;
 
   // Summary box: yellow if anything failed, blue if some rows couldn't be checked,
@@ -76,6 +140,18 @@ const Results = ({ data }) => {
     summaryTitle = `No failures, but ${plural(notChecked, 'measurement')} could not be checked`;
   }
 
+  // Which ticket belongs to which row (filled in after tickets are created)
+  const ticketByLine = {};
+  if (ticketResult?.ok) {
+    for (const o of ticketResult.outcomes) {
+      if (o.issueKey) ticketByLine[o.line] = o.issueKey;
+    }
+  }
+
+  // Show the button if there are failures and they haven't all been handled yet
+  const showTicketButton =
+    summary.fail > 0 && (!ticketResult?.ok || ticketResult.skippedOverLimit > 0);
+
   const rows = results.map((r) => ({
     key: `line-${r.line}`,
     cells: [
@@ -85,6 +161,7 @@ const Results = ({ data }) => {
       { key: 'limits', content: formatLimits(r.low, r.high) },
       { key: 'status', content: <Lozenge appearance={STATUS_LOZENGE[r.status]}>{r.status}</Lozenge> },
       { key: 'reason', content: r.reason || '' },
+      { key: 'ticket', content: ticketByLine[r.line] ? <IssueLink issueKey={ticketByLine[r.line]} /> : '' },
     ],
   }));
 
@@ -107,6 +184,16 @@ const Results = ({ data }) => {
         </SectionMessage>
       )}
 
+      {showTicketButton && (
+        <Inline>
+          <Button appearance="primary" onClick={onCreateTickets} isDisabled={creating}>
+            {creating ? 'Creating tickets…' : `Create Jira tickets for ${plural(summary.fail, 'failure')}`}
+          </Button>
+        </Inline>
+      )}
+
+      {ticketResult && <TicketSummary result={ticketResult} />}
+
       <DynamicTable head={TABLE_HEAD} rows={rows} rowsPerPage={20} />
     </Stack>
   );
@@ -114,15 +201,20 @@ const Results = ({ data }) => {
 
 const App = () => {
   const [csv, setCsv] = useState('');
+  const [checkedCsv, setCheckedCsv] = useState(''); // the exact text the results came from
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [ticketResult, setTicketResult] = useState(null);
 
   const runCheck = async () => {
     setLoading(true);
     setResponse(null);
+    setTicketResult(null);
     try {
       const res = await invoke('checkLog', { csvText: csv });
       setResponse(res);
+      if (res.ok) setCheckedCsv(csv);
     } catch (err) {
       setResponse({ ok: false, error: 'Could not reach the backend. Please try again.' });
     } finally {
@@ -130,9 +222,23 @@ const App = () => {
     }
   };
 
+  const createTickets = async () => {
+    setCreating(true);
+    try {
+      const res = await invoke('createTickets', { csvText: checkedCsv });
+      setTicketResult(res);
+    } catch (err) {
+      setTicketResult({ ok: false, error: `Ticket creation failed: ${err?.message || 'unknown error'}` });
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const clearAll = () => {
     setCsv('');
+    setCheckedCsv('');
     setResponse(null);
+    setTicketResult(null);
   };
 
   return (
@@ -160,7 +266,14 @@ const App = () => {
         </SectionMessage>
       )}
 
-      {response?.ok && <Results data={response} />}
+      {response?.ok && (
+        <Results
+          data={response}
+          ticketResult={ticketResult}
+          creating={creating}
+          onCreateTickets={createTickets}
+        />
+      )}
     </Stack>
   );
 };

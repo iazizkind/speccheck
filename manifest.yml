@@ -5,13 +5,18 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: speccheck
+      title: SpecCheck
   function:
     - key: resolver
       handler: index.handler
 resources:
   - key: main
     path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
 app:
   runtime:
     name: nodejs24.x

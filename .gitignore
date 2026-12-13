@@ -50,3 +50,10 @@ Thumbs.db
 
 
 /.forge/
+
+# AI-helper files added by `forge skills install` (not part of the app)
+/.claude/
+/.gemini/
+/.github/
+/.vscode/
+/.mcp.json
