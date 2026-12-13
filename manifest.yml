@@ -44,11 +44,23 @@ modules:
           required: false
           description: Only count checks from the last N days, for example 7 for "this week". Leave empty for all time.
 
+  # Auto-check: Jira tells us whenever a ticket changes (including new attachments).
+  # ignoreSelf: skip changes made by SpecCheck itself (like its own comments).
+  trigger:
+    - key: auto-check-attachments
+      function: auto-check
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+
   function:
     - key: resolver
       handler: index.handler
     - key: agent-actions
       handler: index.getFailureStats
+    - key: auto-check
+      handler: index.onIssueUpdated
 
 resources:
   - key: main

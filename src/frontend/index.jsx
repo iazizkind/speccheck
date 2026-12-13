@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
+  BarChart,
   Box,
   Button,
   DynamicTable,
   Heading,
   Inline,
   Link,
+  LineChart,
   Lozenge,
   SectionMessage,
   Spinner,
@@ -586,6 +588,15 @@ const InsightsTab = ({ isActive }) => {
     ],
   }));
 
+  // Chart data: the tests that failed at least once (top 10), and failures per checked log over time
+  const failingTests = insights.tests
+    .filter((t) => t.failed > 0)
+    .slice(0, 10)
+    .map((t) => ({ test: t.testName, failures: t.failed }));
+  const failuresOverTime = [...insights.recentChecks]
+    .reverse() // recentChecks is newest first; a chart reads left (old) to right (new)
+    .map((c) => ({ check: formatDate(c.checkedAt), failures: c.fail }));
+
   const boardRows = insights.boards.map((b) => ({
     key: `board-${b.boardId}`,
     cells: [
@@ -606,6 +617,28 @@ const InsightsTab = ({ isActive }) => {
         </Text>
         <Text>Checking the same log again replaces its earlier result, so nothing is counted twice.</Text>
       </SectionMessage>
+
+      {failingTests.length > 0 && (
+        <BarChart
+          data={failingTests}
+          xAccessor="test"
+          yAccessor="failures"
+          title="Failures by test"
+          subtitle="Tests that failed at least once, most failures first"
+          height={300}
+        />
+      )}
+
+      {failuresOverTime.length >= 2 && (
+        <LineChart
+          data={failuresOverTime}
+          xAccessor="check"
+          yAccessor="failures"
+          title="Failures per checked log"
+          subtitle="The last 10 logs, oldest on the left"
+          height={300}
+        />
+      )}
 
       <Stack space="space.100">
         <Heading size="small">Tests that fail most</Heading>
@@ -631,7 +664,7 @@ const InsightsTab = ({ isActive }) => {
 };
 
 // =====================================================================
-// The page: a heading and three tabs
+// The page: a one-line intro and three tabs (Jira already shows the "SpecCheck" title)
 // =====================================================================
 
 const App = () => {
@@ -640,7 +673,7 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Heading size="medium">SpecCheck: test log checker</Heading>
+      <Text>Check hardware test logs against spec limits, and turn failures into Jira tickets.</Text>
       {/* A tab is only drawn the first time you open it, then it stays in memory,
           so switching tabs doesn't lose your pasted log or unsaved limits. */}
       <Tabs id="speccheck-tabs" onChange={(index) => setTab(index)}>
