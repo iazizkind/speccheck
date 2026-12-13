@@ -1,11 +1,12 @@
 {
-  "name": "jira-project-page-ui-kit",
-  "version": "1.1.55-next.8",
+  "name": "speccheck",
+  "version": "1.0.0",
   "main": "index.js",
   "license": "MIT",
   "private": true,
   "scripts": {
-    "lint": "eslint src/**/*"
+    "lint": "eslint src/**/*",
+    "test": "node tests/speccheck.test.mjs && node tests/review.test.mjs && node tests/specValidation.test.mjs && node tests/history.test.mjs && node tests/resultComment.test.mjs"
   },
   "devDependencies": {
     "eslint": "^8.56.0",
@@ -18,5 +19,6 @@
     "@forge/react": "12.6.1-next.2",
     "@forge/resolver": "2.0.2",
     "react": "^18.2.0"
-  }
+  },
+  "description": "SpecCheck: check hardware test logs against spec limits inside Jira (Forge app)"
 }
