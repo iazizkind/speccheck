@@ -1,7 +1,8 @@
 modules:
   # The SpecCheck tab inside each Jira space
   jira:projectPage:
-    - key: speccheck-hello-world-project-page
+    # The key appears in the page's URL, so it should describe the app
+    - key: speccheck-project-page
       resource: main
       resolver:
         function: resolver
