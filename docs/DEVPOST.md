@@ -86,8 +86,8 @@ SpecCheck is a Forge app written in JavaScript that runs entirely on Atlassian's
 
 ## Try it
 
-- **Installation link:** *(add after enabling distribution in the Developer Console)*
+- **Installation link:** [Install SpecCheck on your Jira site](https://developer.atlassian.com/console/install/0f0b0838-8ced-43cb-a4ec-1c8d2f212c3a?signature=AYABeKLCJyQk38PxN%2BfFZaSQ6R8AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB2YKVmKwjG%2BFGpQxjcz6mVgAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDAzeP9pzST5r7mm%2FRgIBEIA7l1WgmN%2FoOgtV%2BLOYt7aAVippcrcRPO23rYMQddyI3fOLi%2Fv4dQZAaVi0wSVHiytxOzhfcAUDwUMahXYAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgH1iZg5t7qtk7ILwF3nZCz2AAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMa9RduWvOxY%2BKJEifAgEQgDviaZhYicx2TXfI6%2FY%2FObM9a6QqW4NGK6RzOcU704nXwiIIlWRSwIgcA%2F444iMbDBi4L5%2FXfM3wDfuSbAAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAbZ8zGERrBG8fAELUwd1s0EAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAy0OsxFSI4IL2qEzjUCARCAOwsqHNO81HLAJU9kCCXoTiIWyLj56PybTj5%2FhP9v77nVg2jHtmpAcUsCHDYlCh%2FygKOVUiwdYtMOu4tiAgAAAAAMAAAQAAAAAAAAAAAAAAAAAHJgHFD0rn3600eVwBgwhMX%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJ5X9PnZ6dAStMbm62JNtKsUkLOhaqw3ik3Os8RC1TW1F7o2qGFCVUo%2F47HQWaqZ1q1xcmpmAKMEjokpN31cKNPikQ%3D&product=jira)
 - **Demo video:** *(YouTube link)*
-- **Source code:** *(GitHub link)*
+- **Source code:** https://github.com/iazizkind/speccheck
 - **App ID:** `ari:cloud:ecosystem::app/0f0b0838-8ced-43cb-a4ec-1c8d2f212c3a`
 - **Test files:** `samples/demo/` in the repository. The README has step-by-step judge instructions.
