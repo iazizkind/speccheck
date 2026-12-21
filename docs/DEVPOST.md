@@ -68,8 +68,26 @@ SpecCheck is a Forge app written in JavaScript that runs entirely on Atlassian's
 
 `atlassian-forge` · `forge-ui-kit` · `rovo` · `jira-rest-api` · `forge-storage` · `javascript` · `node.js`
 
+## How SpecCheck meets the technical requirements
+
+- **Built on Atlassian Forge:** every part of SpecCheck is a Forge module in one app: a UI Kit `jira:projectPage`, resolver functions, a product-event `trigger`, Forge Key-Value Storage, and a `rovo:agent` with an `action`.
+- **Runs on Atlassian:** SpecCheck makes no external network calls and declares no egress. All data stays in Jira and Forge storage. The Forge CLI confirms the production deployment is *"eligible for the Runs on Atlassian program."*
+- **Minimal permissions:** only three scopes: `read:jira-work`, `write:jira-work` and `storage:app`.
+- **Safe for any site:** it works in any Jira space, chooses the Bug or Task issue type automatically, and starts with example limits, so it needs no setup or existing data.
+
+## Bonus prize: Best Agents (Rovo)
+
+**SpecCheck Analyst** is a Rovo agent for hardware test teams. It answers questions such as "Which tests fail most?" or "Which boards failed most in the last 7 days?" by calling a Forge action, `get-failure-stats`, that returns real statistics from the space's check history. It never guesses numbers.
+
+- **Grounded:** the action reuses the same summary code as the Insights tab, so the agent and the UI always agree.
+- **Secure:** the AI picks the space key, so the action first asks Jira *as the user* whether they can see that space. If they can't, it returns nothing.
+- **Useful answers:** the agent gets the spec limits of failing tests, so it can say *why* a test fails and suggest a next step, such as investigating a board that keeps failing or reviewing a limit that many boards miss.
+- **Handles missing context:** if the user isn't in a space and doesn't name one, the agent asks which space they mean.
+
 ## Try it
 
 - **Installation link:** *(add after enabling distribution in the Developer Console)*
 - **Demo video:** *(YouTube link)*
+- **Source code:** *(GitHub link)*
+- **App ID:** `ari:cloud:ecosystem::app/0f0b0838-8ced-43cb-a4ec-1c8d2f212c3a`
 - **Test files:** `samples/demo/` in the repository. The README has step-by-step judge instructions.
