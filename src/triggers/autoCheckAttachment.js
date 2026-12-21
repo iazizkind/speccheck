@@ -5,26 +5,21 @@ import { loadSpecs } from '../lib/specStore.js';
 import { buildRunRecord } from '../lib/history.js';
 import { saveRun } from '../lib/historyStore.js';
 import { callJira, createTicketsForFailures } from '../lib/jiraTickets.js';
-import { buildResultComment, findNewAttachments, isCsvFile } from '../lib/resultComment.js';
+import { attachmentFromEvent, buildResultComment, isCsvFile } from '../lib/resultComment.js';
 
 /*
  * Auto-check: when someone attaches a CSV test log to ANY Jira ticket, SpecCheck
  * checks it in the background, creates tickets for failures, and comments the results.
  *
  * How it's wired up (see manifest.yml):
- *   Jira fires "avi:jira:updated:issue" whenever a ticket changes, including when a file
- *   is attached. Forge calls onIssueUpdated(event) below. No one clicks anything, so every
+ *   Jira fires "avi:jira:created:attachment" once for every file attached to a ticket.
+ *   The event tells us the file's ID, name and size, and the ID of the ticket (issueId).
+ *   Forge calls onAttachmentCreated(event) below. No one clicks anything, so every
  *   Jira call here is made "as the app" (asApp: true) rather than as a user.
- *
- * Why the "issue updated" event and not the "attachment created" event? The attachment
- * event doesn't say which ticket the file was attached to; the issue event does.
  */
 
 /** Ignore files bigger than this (a 5000-row log is well under 1 MB). */
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
-
-/** At most this many CSVs handled per event (someone could drop 20 files at once). */
-const MAX_FILES_PER_EVENT = 3;
 
 const AS_APP = { asApp: true };
 
@@ -49,21 +44,29 @@ async function getBaseUrl() {
   }
 }
 
-/** Which space is this ticket in? Usually in the event; otherwise ask Jira. */
-async function getProject(issue) {
-  const fromEvent = issue?.fields?.project;
-  if (fromEvent?.id && fromEvent?.key) return { id: String(fromEvent.id), key: fromEvent.key };
-
-  const data = await callJira('GET', route`/rest/api/3/issue/${issue.id}?fields=project`, null, AS_APP);
-  return { id: String(data.fields.project.id), key: data.fields.project.key };
+/**
+ * The event only gives the ticket's numeric ID. Ask Jira for its key (e.g. "KAN-7")
+ * and its space (project), which decides which spec limits apply.
+ */
+async function getIssue(issueId) {
+  const data = await callJira('GET', route`/rest/api/3/issue/${issueId}?fields=project`, null, AS_APP);
+  return {
+    key: data.key,
+    project: { id: String(data.fields.project.id), key: data.fields.project.key },
+  };
 }
 
 /** Check one attached file and comment on the ticket. Quietly skips files that aren't test logs. */
 async function checkOneAttachment(attachment, issue, project) {
-  // 1. Is it small enough? (metadata first, so we never download something huge)
-  const meta = await callJira('GET', route`/rest/api/3/attachment/${attachment.id}`, null, AS_APP);
-  if (meta.size > MAX_FILE_BYTES) {
-    console.log(`Skipping ${attachment.filename}: ${meta.size} bytes is too big`);
+  // 1. Is it small enough? The event usually tells us the size; if not, ask Jira first,
+  //    so we never download something huge.
+  let size = attachment.size;
+  if (size === null) {
+    const meta = await callJira('GET', route`/rest/api/3/attachment/${attachment.id}`, null, AS_APP);
+    size = meta.size;
+  }
+  if (size > MAX_FILE_BYTES) {
+    console.log(`Skipping ${attachment.filename}: ${size} bytes is too big`);
     return;
   }
 
@@ -112,28 +115,16 @@ async function checkOneAttachment(attachment, issue, project) {
   console.log(`Checked ${attachment.filename} on ${issue.key}: ${summary.fail} failures`);
 }
 
-/** Forge calls this for every "issue updated" event (see manifest.yml). */
-export async function onIssueUpdated(event) {
+/** Forge calls this once for every file attached to a Jira ticket (see manifest.yml). */
+export async function onAttachmentCreated(event) {
   // We never let an error escape: Forge would retry the event and could post duplicate comments.
   try {
-    const csvFiles = findNewAttachments(event).filter((a) => isCsvFile(a.filename));
-    if (csvFiles.length === 0) return; // most updates aren't new CSV attachments: do nothing
+    const attachment = attachmentFromEvent(event);
+    // Most attachments are screenshots, PDFs... Only .csv files on a ticket are checked.
+    if (!attachment || !isCsvFile(attachment.filename)) return;
 
-    const issue = event.issue;
-    if (!issue?.id || !issue?.key) {
-      console.error('Issue event without an issue id/key');
-      return;
-    }
-
-    const project = await getProject(issue);
-
-    for (const attachment of csvFiles.slice(0, MAX_FILES_PER_EVENT)) {
-      try {
-        await checkOneAttachment(attachment, issue, project);
-      } catch (err) {
-        console.error(`Auto-check of ${attachment.filename} on ${issue.key} failed:`, err);
-      }
-    }
+    const { key, project } = await getIssue(attachment.issueId);
+    await checkOneAttachment(attachment, { key }, project);
   } catch (err) {
     console.error('Auto-check failed:', err);
   }

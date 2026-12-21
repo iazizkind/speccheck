@@ -108,19 +108,24 @@ export function buildResultComment({ filename, summary, results, parseErrors = [
 }
 
 /**
- * Which files were just attached? Jira describes the change in the event's "changelog":
- * one item per changed field. For attachments, `to` is the new attachment's ID and
- * `toString` is its file name. (Removed attachments have an empty `to`, so we skip them.)
+ * Read the new file out of an "attachment created" event (avi:jira:created:attachment).
+ * Jira sends: { attachment: { id, issueId, fileName, size, mimeType, ... } }.
+ * Note that Jira sends `size` as text (e.g. "10587"), so we turn it into a number.
  *
- * @param {object} event - the avi:jira:updated:issue event
- * @returns {{ id: string, filename: string }[]}
+ * @param {object} event - the avi:jira:created:attachment event
+ * @returns {{ id: string, issueId: string, filename: string, size: number|null } | null}
+ *   null if the event doesn't describe an attachment on a ticket
  */
-export function findNewAttachments(event) {
-  const items = Array.isArray(event?.changelog?.items) ? event.changelog.items : [];
-  return items
-    .filter((item) => String(item?.field ?? item?.fieldId ?? '').toLowerCase() === 'attachment' && item.to)
-    // (Every JS object has a built-in toString() function, so check it's really Jira's text field)
-    .map((item) => ({ id: String(item.to), filename: typeof item.toString === 'string' ? item.toString : '' }));
+export function attachmentFromEvent(event) {
+  const a = event?.attachment;
+  if (!a?.id || !a?.issueId) return null;
+  const size = Number(a.size);
+  return {
+    id: String(a.id),
+    issueId: String(a.issueId),
+    filename: typeof a.fileName === 'string' ? a.fileName : '',
+    size: Number.isFinite(size) ? size : null,
+  };
 }
 
 /** Only look at files that end in .csv (any capitalisation). */

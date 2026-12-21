@@ -29,7 +29,7 @@ Open the **[installation link](https://developer.atlassian.com/console/install/0
 
 ### 2. Check a log (about 1 minute)
 
-1. Open any Jira **space** (project) and click the **SpecCheck** tab in the space navigation. If you don't see it, look under the **"+"** or **More** menu of the space tabs.
+1. Open any Jira **space** (project) and click the **SpecCheck** tab in the space navigation. In a new space it isn't shown yet: click the **+** at the end of the space tabs, scroll down to **Apps**, choose **SpecCheck** and click **Add to navigation**. It then appears in the tabs (or under **More**).
 2. Click **Load sample data**, then **Check log**. 3 of the 9 measurements fail.
 3. Click **Create Jira tickets for 3 failures**. The first time, Jira may ask you to **Allow access**; approve it and click the button again.
 4. Click the button again after re-checking: SpecCheck reports the tickets are **already open** instead of creating duplicates.
@@ -85,7 +85,7 @@ PCB-002,VCC_3V3,3.52,V,2026-12-12T10:01:00Z
 | CSV parsing and PASS / FAIL logic | (plain JavaScript) | `src/lib/csvParser.js`, `src/lib/specChecker.js` |
 | Tickets with duplicate protection | Jira REST API | `src/lib/jiraTickets.js` |
 | Spec limits and check history | Forge Key-Value Storage | `src/lib/specStore.js`, `src/lib/historyStore.js` |
-| Auto-check of attached logs | `trigger` on `avi:jira:updated:issue` | `src/triggers/autoCheckAttachment.js` |
+| Auto-check of attached logs | `trigger` on `avi:jira:created:attachment` | `src/triggers/autoCheckAttachment.js` |
 | Rovo agent + action | `rovo:agent`, `action` | `src/agent/` |
 
 Some design choices worth knowing:

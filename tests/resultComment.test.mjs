@@ -1,28 +1,28 @@
 import assert from "node:assert/strict";
-import { buildResultComment, findNewAttachments, isCsvFile } from "../src/lib/resultComment.js";
+import { buildResultComment, attachmentFromEvent, isCsvFile } from "../src/lib/resultComment.js";
 import { parseTestLog } from "../src/lib/csvParser.js";
 import { checkMeasurements } from "../src/lib/specChecker.js";
 import { DEFAULT_SPECS } from "../src/lib/defaultSpecs.js";
 
-// 1. Only NEW attachments are picked up from the changelog (removed ones have no "to")
+// 1. The file is read from an "attachment created" event (same shape as Forge's docs example)
 const event = {
-  changelog: {
-    items: [
-      { field: "status", to: "3", toString: "In Progress" },
-      { field: "Attachment", to: "10042", toString: "board_test.CSV" },
-      { field: "Attachment", to: null, from: "10001", fromString: "old.csv" },
-      { field: "Attachment", to: "10043", toString: "photo.png" },
-    ],
+  eventType: "avi:jira:created:attachment",
+  attachment: {
+    id: "10042",
+    issueId: "10001",
+    fileName: "board_test.CSV",
+    createDate: "2026-12-21 07:53:12.189",
+    size: "10587",
+    mimeType: "text/csv",
   },
 };
-assert.deepEqual(findNewAttachments(event), [
-  { id: "10042", filename: "board_test.CSV" },
-  { id: "10043", filename: "photo.png" },
-]);
-assert.deepEqual(findNewAttachments({}), []);
-assert.deepEqual(findNewAttachments(null), []);
-// An item without Jira's toString text must not turn into JavaScript's built-in toString function
-assert.deepEqual(findNewAttachments({ changelog: { items: [{ field: "attachment", to: "7" }] } }), [{ id: "7", filename: "" }]);
+assert.deepEqual(attachmentFromEvent(event), { id: "10042", issueId: "10001", filename: "board_test.CSV", size: 10587 });
+assert.equal(attachmentFromEvent({}), null);
+assert.equal(attachmentFromEvent(null), null);
+// No ticket (issueId) means nothing to comment on
+assert.equal(attachmentFromEvent({ attachment: { id: "7", fileName: "a.csv" } }), null);
+// Missing name or size don't crash
+assert.deepEqual(attachmentFromEvent({ attachment: { id: 7, issueId: 9 } }), { id: "7", issueId: "9", filename: "", size: null });
 
 // 2. Only .csv files
 assert.equal(isCsvFile("board_test.CSV"), true);

@@ -35,13 +35,13 @@ SpecCheck is a Forge app written in JavaScript that runs entirely on Atlassian's
 - **Resolvers** for the backend: a CSV parser written from scratch (RFC 4180 quoting, Excel BOMs, column-name aliases such as `serial`, `lsl`, `usl`, line-numbered errors) and a spec checker shared by every feature.
 - **Jira REST API** for tickets. Duplicate protection uses a hidden per board + test label and a JQL search for an open ticket with that label.
 - **Forge Key-Value Storage** for spec limits and check history. Each checked log is stored under a SHA-256 fingerprint of its text, so re-checking the same log never double-counts.
-- **Forge trigger** (`avi:jira:updated:issue`) for the auto-check, reading the attachment from the issue's changelog.
+- **Forge trigger** (`avi:jira:created:attachment`) for the auto-check: the event gives the file and the ticket it was attached to.
 - **Rovo agent + action:** the agent's action reuses the same history-summary code as the Insights tab. It verifies the user can see the requested Jira space before returning any data, because the AI chooses the inputs.
 
 ## Challenges I ran into
 
 - **Rovo on a free site.** My development site didn't include Rovo, so I provisioned a Forge demo site to build and test the agent. I also made sure every insight the agent gives is visible in the Insights tab, so the app is fully usable without Rovo.
-- **Finding the ticket behind an attachment.** Jira's "attachment created" event doesn't say which issue the file belongs to, so the auto-check listens to issue updates and reads the new attachment from the changelog instead.
+- **Choosing the right event for the auto-check.** My first version listened to "issue updated" events and looked for new attachments in the changelog. Testing the production build on a fresh site showed that this never fired for uploaded files, so I switched to Jira's "attachment created" event, which includes the ID of the ticket the file belongs to. Testing the exact path a judge takes caught a bug that development testing had missed.
 - **Trusting AI inputs.** The agent's action receives a space key chosen by the AI. Because Forge storage has no per-user permissions, the action asks Jira *as the user* whether they can see that space before returning anything.
 - **Not counting twice.** Engineers re-check the same log constantly. Fingerprinting each log keeps the statistics honest.
 
