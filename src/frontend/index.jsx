@@ -595,7 +595,9 @@ const InsightsTab = ({ isActive }) => {
     .map((t) => ({ test: t.testName, failures: t.failed }));
   const failuresOverTime = [...insights.recentChecks]
     .reverse() // recentChecks is newest first; a chart reads left (old) to right (new)
-    .map((c) => ({ check: formatDate(c.checkedAt), failures: c.fail }));
+    // Number each log. The chart merges points that share a label, and logs checked in
+    // the same minute (e.g. several files attached at once) have the same date label.
+    .map((c, i) => ({ check: `${i + 1}. ${formatDate(c.checkedAt)}`, failures: c.fail }));
 
   const boardRows = insights.boards.map((b) => ({
     key: `board-${b.boardId}`,
