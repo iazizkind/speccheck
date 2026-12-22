@@ -1,12 +1,12 @@
 # SpecCheck: Devpost write-up (draft)
 
-> Draft for the Codegeist 2026 submission form. Edit it into your own voice before submitting: judges can tell. Check the hackathon rules on disclosing AI coding assistance, and add a line if they require it.
+> Draft for the Codegeist 2026 submission form. Edit it into your own voice before submitting. The official rules (checked Dec 22, 2026) don't ask for an AI-assistance disclosure; if the form itself has a question about it, answer it truthfully.
 
 **Tagline (under 200 characters):**
 Paste or attach a hardware test log in Jira: SpecCheck checks every measurement against spec limits, tickets each failure without duplicates, and tells you which tests fail most.
 
-**Category:** Specialized Industries
-**Also eligible for:** Runs on Atlassian, Best Use of Rovo / Best Agents
+**Category:** Apps for Specialized Industries
+**Bonus prize:** Best Agents - Rovo/Assignable agents
 
 ---
 
@@ -83,6 +83,18 @@ SpecCheck is a Forge app written in JavaScript that runs entirely on Atlassian's
 - **Secure:** the AI picks the space key, so the action first asks Jira *as the user* whether they can see that space. If they can't, it returns nothing.
 - **Useful answers:** the agent gets the spec limits of failing tests, so it can say *why* a test fails and suggest a next step, such as investigating a board that keeps failing or reviewing a limit that many boards miss.
 - **Handles missing context:** if the user isn't in a space and doesn't name one, the agent asks which space they mean.
+
+## Testing instructions for judges
+
+No configuration, external account or existing data is needed.
+
+1. Open the installation link below, click **Get app** and choose a Jira site.
+2. Open any Jira space. Click the **+** at the end of the space tabs, scroll to **Apps**, choose **SpecCheck** and click **Add to navigation**. (The tab may appear under **More**.)
+3. **Check a log:** on the SpecCheck tab, click **Load sample data**, then **Check log**. 3 of the 9 measurements fail.
+4. **Create tickets:** click **Create Jira tickets for 3 failures**. If Jira asks you to allow access, approve it and click again. Check the log again and click the button once more: the tickets are reported as already open, not duplicated.
+5. **Auto-check:** download `samples/demo/attach-me-board-bringup.csv` from the GitHub repository and attach it to any ticket in that space. Refresh after about a minute: SpecCheck has commented with the results (30 measurements, 2 out of spec) and linked a ticket for each failure. Jira can occasionally take a few minutes to deliver the event.
+6. **Insights:** open the **Insights** tab to see which tests and boards fail most.
+7. **Rovo agent (needs a site with Rovo):** in Ask Rovo, open the agent picker, browse agents and enable **SpecCheck Analyst**. From the same space, ask "Which tests fail most?" Without Rovo, the Insights tab shows the same numbers.
 
 ## Try it
 
