@@ -13,6 +13,8 @@ Hardware and electronics teams produce test logs all day: voltages, currents, cl
 
 SpecCheck runs entirely on Atlassian Forge (**Runs on Atlassian** eligible). There are no external servers or APIs, and all data stays in Jira and Forge storage.
 
+**[Watch the 2-minute demo video](https://youtu.be/gG0V7QqgNOs)**
+
 ---
 
 ## For judges: how to test SpecCheck
